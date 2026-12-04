@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07060f">
+<title>Watch Party</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="home-wrap">
+  <main class="hero">
+    <div class="brand"><span class="logo"></span>Watch Party</div>
+    <h1>Movie night, <span>wherever everyone is.</span></h1>
+    <p class="lead">Make a room and send the link. When anyone plays, pauses or skips, it happens on every screen. Turn on cameras if you want to see each other react.</p>
+
+    <form id="create" class="card glass">
+      <label class="label" for="name">Your name</label>
+      <input id="name" maxlength="30" placeholder="What should friends call you?" autocomplete="nickname" required>
+      <button class="btn primary big">Start a watch party</button>
+    </form>
+
+    <form id="join" class="card row glass">
+      <input id="code" maxlength="60" placeholder="Got a code or invite link?" autocapitalize="characters" aria-label="Room code or invite link">
+      <button class="btn">Join</button>
+    </form>
+
+    <ul class="how">
+      <li><b>YouTube</b>any link</li>
+      <li><b>Links</b>.mp4 videos</li>
+      <li><b>Files</b>your own movies</li>
+      <li><b>Call</b>camera and mic</li>
+    </ul>
+  </main>
+
+  <div class="preview glass" aria-hidden="true">
+    <div class="p-screen">
+      <span class="p-sync status live" style="background:rgba(0,0,0,.45);padding:5px 10px;border-radius:999px;color:#fff"><i></i>In sync · 4 watching</span>
+      <div class="p-play"></div>
+      <div class="p-bar"></div>
+    </div>
+    <div class="p-crowd">
+      <div class="seat"><span class="avatar" style="--h:12">A</span><small>Ama</small></div>
+      <div class="seat"><span class="bubble">no way 😂</span><span class="avatar" style="--h:200">J</span><small>Jordan</small></div>
+      <div class="seat"><span class="avatar" style="--h:150">M</span><small>Maya</small></div>
+      <div class="seat"><span class="avatar" style="--h:280">Y</span><small>You</small></div>
+    </div>
+  </div>
+</div>
+<script src="/home.js"></script>
+</body>
+</html>

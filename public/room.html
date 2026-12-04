@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07060f">
+<title>Watch Party room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="room">
+<header class="top">
+  <a class="brand" href="/"><span class="logo"></span>Watch Party</a>
+  <form id="srcForm" class="src">
+    <div class="field">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+      <input id="srcInput" placeholder="Paste a YouTube link or .mp4 URL" aria-label="Video link">
+    </div>
+    <button class="btn primary">Play for everyone</button>
+    <label class="btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>
+      Movie file<input type="file" id="fileInput" accept="video/*" hidden>
+    </label>
+  </form>
+</header>
+
+<div class="layout">
+  <section class="stage">
+    <div id="ambient" class="ambient"><canvas id="ambCanvas" width="32" height="18"></canvas></div>
+    <div class="screen">
+      <div id="ytWrap" class="fill" hidden><div id="yt"></div></div>
+      <video id="vid" class="fill" controls playsinline hidden></video>
+      <div id="empty" class="overlay">
+        <svg class="art" viewBox="0 0 200 140" fill="none">
+          <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc85c"/><stop offset="1" stop-color="#ff6a5c"/></linearGradient></defs>
+          <rect x="22" y="10" width="156" height="92" rx="12" fill="#1c1640" stroke="url(#g1)" stroke-width="3"/>
+          <path d="M88 40v32l28-16z" fill="url(#g1)"/>
+          <path d="M60 128l14-26M140 128l-14-26" stroke="#3a3170" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="44" cy="124" r="9" fill="#ff8f6b"/><circle cx="100" cy="126" r="9" fill="#ffc85c"/><circle cx="156" cy="124" r="9" fill="#8f7bff"/>
+        </svg>
+        <h2>The screen's all yours</h2>
+        <p>Paste a link up top or pick a movie file. Whatever you load plays for everyone in the room.</p>
+        <div class="chips"><span class="chip">YouTube</span><span class="chip">.mp4 links</span><span class="chip">Your own files</span></div>
+      </div>
+      <div id="pickFile" class="overlay" hidden>
+        <h2>Grab your copy</h2>
+        <p>The room is watching <b id="pickName"></b>. Choose the same file on your device and you'll jump right to where everyone is.</p>
+        <label class="btn primary">Choose file<input type="file" id="pickInput" accept="video/*" hidden></label>
+      </div>
+      <button id="tapPlay" class="overlay tap" hidden><span class="ring"></span>Tap to catch up with the room</button>
+    </div>
+    <div class="nowbar glass">
+      <div class="now">
+        <div id="thumb" class="thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></div>
+        <div class="now-text">
+          <span id="status" class="status"><i></i><span id="statusText">Waiting for a video</span></span>
+          <span id="nowTitle">Nothing playing yet</span>
+        </div>
+      </div>
+      <button id="syncBtn" class="btn small">Re-sync me</button>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="panel glass">
+      <span class="label">Room code</span>
+      <div class="invite-row">
+        <div id="roomCode" class="code"></div>
+        <button id="copyBtn" class="btn primary small">Copy invite</button>
+      </div>
+    </div>
+
+    <div class="panel glass">
+      <div class="panel-head">
+        <span class="label">Video call</span>
+        <div class="callctl">
+          <button id="micBtn" class="btn small" hidden>Mute</button>
+          <button id="camBtn" class="btn small" hidden>Camera off</button>
+          <button id="callBtn" class="btn primary small">Join call</button>
+        </div>
+      </div>
+      <div id="tiles" class="tiles"></div>
+      <div id="callHint" class="call-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="14" height="12" rx="3"/><path d="M16 10.5l6-3.5v10l-6-3.5"/></svg>
+        <p class="hint">See and hear each other while you watch. Headphones keep the movie from echoing.</p>
+      </div>
+    </div>
+
+    <div class="panel glass">
+      <span class="label">In the room <span id="count" class="count">0</span></span>
+      <ul id="people" class="people"></ul>
+    </div>
+  </aside>
+</div>
+
+<div id="nameModal" class="modal" hidden>
+  <form id="nameForm" class="card glass">
+    <span class="logo"></span>
+    <h2>You're invited to a watch party</h2>
+    <p>Pop in your name so everyone knows who's here.</p>
+    <input id="nameInput" maxlength="30" required placeholder="Your name" autocomplete="nickname">
+    <button class="btn primary big">Take a seat</button>
+  </form>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
