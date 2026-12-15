@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#07060f">
+<meta name="theme-color" content="#161513">
 <title>Watch Party room</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="room">
@@ -38,14 +38,13 @@
       <div id="vmWrap" class="fill" hidden></div>
       <video id="vid" class="fill" controls playsinline hidden></video>
       <div id="empty" class="overlay">
-        <svg class="art" viewBox="0 0 200 140" fill="none">
-          <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc85c"/><stop offset="1" stop-color="#ff6a5c"/></linearGradient></defs>
-          <rect x="22" y="10" width="156" height="92" rx="12" fill="#1c1640" stroke="url(#g1)" stroke-width="3"/>
-          <path d="M88 40v32l28-16z" fill="url(#g1)"/>
-          <path d="M60 128l14-26M140 128l-14-26" stroke="#3a3170" stroke-width="5" stroke-linecap="round"/>
-          <circle cx="44" cy="124" r="9" fill="#ff8f6b"/><circle cx="100" cy="126" r="9" fill="#ffc85c"/><circle cx="156" cy="124" r="9" fill="#8f7bff"/>
+        <svg class="art" viewBox="0 0 144 96" fill="none" stroke="#8a847a" stroke-width="1.5" stroke-linecap="round">
+          <rect x="16" y="8" width="112" height="56" rx="3"/>
+          <path d="M66 26v20l16-10z" fill="#efe9de" stroke="none"/>
+          <path d="M32 84v-6a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v6M64 84v-6a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v6M92 84v-6a6 6 0 0 1 6-6h8a6 6 0 0 1 6 6v6"/>
+          <circle cx="72" cy="66" r="3" fill="#ff6a5c" stroke="none"/>
         </svg>
-        <h2>The screen's all yours</h2>
+        <h2>Nothing on screen yet</h2>
         <p>Paste a link up top, pick a movie file, or browse free movies. Whatever you load plays for everyone in the room.</p>
         <div class="chips">
           <button type="button" id="emptyBrowse" class="btn primary small">Browse free movies</button>
@@ -62,7 +61,7 @@
         <p>The room is watching <b id="pickName"></b>. Choose the same file on your device and you'll jump right to where everyone is.</p>
         <label class="btn primary">Choose file<input type="file" id="pickInput" accept="video/*" hidden></label>
       </div>
-      <button id="tapPlay" class="overlay tap" hidden><span class="ring"></span>Tap to catch up with the room</button>
+      <button id="tapPlay" class="overlay tap" hidden><span class="ring"></span>Your browser paused it. Tap to catch up</button>
     </div>
     <div class="nowbar glass">
       <div class="now">
@@ -77,12 +76,9 @@
   </section>
 
   <aside class="side">
-    <div class="panel glass">
-      <span class="label">Room code</span>
-      <div class="invite-row">
-        <div id="roomCode" class="code"></div>
-        <button id="copyBtn" class="btn primary small">Copy invite</button>
-      </div>
+    <div class="ticket">
+      <div class="t-main"><span class="t-label">Admit · room code</span><div id="roomCode" class="code"></div></div>
+      <div class="t-stub"><button id="copyBtn" class="btn small">Copy invite</button></div>
     </div>
 
     <div class="panel glass">
@@ -102,7 +98,7 @@
     </div>
 
     <div class="panel glass">
-      <span class="label">In the room <span id="count" class="count">0</span></span>
+      <span class="label">In the room<span id="count" class="count">0</span></span>
       <ul id="people" class="people"></ul>
     </div>
   </aside>

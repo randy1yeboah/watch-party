@@ -3,51 +3,84 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#07060f">
+<meta name="theme-color" content="#161513">
 <title>Watch Party</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
+<style>
+  /* start-page ticket: the join field printed on the stub */
+  #join.ticket { padding: 0; border: 0; }
+  #join .t-main input { height: 32px; padding: 0; background: transparent; border: 0; color: #2a231b; font: 600 20px/1 var(--sans); letter-spacing: .1em; }
+  #join .t-main input::placeholder { color: #a8977e; letter-spacing: 0; font-weight: 400; font-size: 16px; }
+</style>
 </head>
 <body>
 <div class="home-wrap">
   <main class="hero">
     <div class="brand"><span class="logo"></span>Watch Party</div>
-    <h1>Movie night, <span>wherever everyone is.</span></h1>
+    <h1>Movie night from different couches</h1>
     <p class="lead">Make a room and send the link. When anyone plays, pauses or skips, it happens on every screen. Turn on cameras if you want to see each other react.</p>
 
     <form id="create" class="card glass">
       <label class="label" for="name">Your name</label>
-      <input id="name" maxlength="30" placeholder="What should friends call you?" autocomplete="nickname" required>
+      <input id="name" maxlength="30" placeholder="What friends call you" autocomplete="nickname" required>
       <button class="btn primary big">Start a watch party</button>
     </form>
 
-    <form id="join" class="card row glass">
-      <input id="code" maxlength="60" placeholder="Got a code or invite link?" autocapitalize="characters" aria-label="Room code or invite link">
-      <button class="btn">Join</button>
+    <form id="join" class="ticket">
+      <div class="t-main">
+        <label class="t-label" for="code">Admit one · room code or invite link</label>
+        <input id="code" maxlength="60" placeholder="e.g. K7M2QF" autocapitalize="characters" autocomplete="off">
+      </div>
+      <div class="t-stub"><button class="btn small">Join</button></div>
     </form>
 
     <ul class="how">
       <li><b>YouTube</b>any link</li>
-      <li><b>Free movies</b>1000s of classics</li>
-      <li><b>Tubi · Pluto · Plex</b>with the extension</li>
-      <li><b>Files</b>your own movies</li>
+      <li><b>Free movies</b>thousands of classics</li>
+      <li><b>Tubi, Pluto, Plex</b>with the extension</li>
       <li><b>Call</b>camera and mic</li>
     </ul>
   </main>
 
-  <div class="preview glass" aria-hidden="true">
+  <div class="preview" aria-hidden="true">
     <div class="p-screen">
-      <span class="p-sync status live" style="background:rgba(0,0,0,.45);padding:5px 10px;border-radius:999px;color:#fff"><i></i>In sync · 4 watching</span>
-      <div class="p-play"></div>
+      <!-- a film frame: a road at night, drawn in code -->
+      <svg viewBox="0 0 956 400" preserveAspectRatio="xMidYMid slice">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#0d1a2b"/><stop offset=".55" stop-color="#21364a"/><stop offset=".78" stop-color="#5a4b4a"/><stop offset="1" stop-color="#b8754f"/>
+          </linearGradient>
+          <linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2420"/><stop offset="1" stop-color="#0b0908"/></linearGradient>
+          <radialGradient id="moonglow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#f6e6c4" stop-opacity=".35"/><stop offset="1" stop-color="#f6e6c4" stop-opacity="0"/></radialGradient>
+          <radialGradient id="tail" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ff4a3a" stop-opacity=".9"/><stop offset="1" stop-color="#ff4a3a" stop-opacity="0"/></radialGradient>
+        </defs>
+        <rect width="956" height="400" fill="url(#sky)"/>
+        <circle cx="700" cy="96" r="90" fill="url(#moonglow)"/>
+        <circle cx="700" cy="96" r="22" fill="#f3e3c2"/>
+        <g fill="#f3e3c2" opacity=".6"><circle cx="120" cy="60" r="1.2"/><circle cx="260" cy="38" r="1"/><circle cx="410" cy="84" r="1.2"/><circle cx="520" cy="30" r="1"/><circle cx="860" cy="58" r="1.2"/><circle cx="330" cy="130" r=".9"/></g>
+        <path d="M0 262 C120 230 210 238 320 226 C430 214 520 244 640 232 C760 220 860 236 956 222 V400 H0Z" fill="#1b2230"/>
+        <path d="M0 290 C160 270 300 284 470 272 C620 262 780 284 956 268 V400 H0Z" fill="#121620"/>
+        <g fill="#f2b766" opacity=".75"><rect x="180" y="268" width="3" height="3"/><rect x="196" y="271" width="2" height="2"/><rect x="214" y="266" width="3" height="3"/><rect x="590" y="262" width="2" height="2"/><rect x="606" y="265" width="3" height="3"/><rect x="820" y="258" width="2" height="2"/></g>
+        <path d="M478 286 L420 400 H700 L500 286Z" fill="url(#road)"/>
+        <path d="M489 290 L488 300 M487 314 L485 330 M483 348 L480 372" stroke="#d9c7a3" stroke-width="2" opacity=".5"/>
+        <g transform="translate(470 304)">
+          <rect x="-22" y="-10" width="44" height="18" rx="4" fill="#0c0b0b"/>
+          <circle cx="-15" cy="-1" r="14" fill="url(#tail)"/><circle cx="15" cy="-1" r="14" fill="url(#tail)"/>
+          <rect x="-19" y="-3" width="7" height="3" rx="1" fill="#ff5a48"/><rect x="12" y="-3" width="7" height="3" rx="1" fill="#ff5a48"/>
+        </g>
+      </svg>
+      <span class="p-sync">In sync · 1:12:40</span>
+      <span class="p-sub">I think we missed the turn back there.</span>
       <div class="p-bar"></div>
     </div>
     <div class="p-crowd">
-      <div class="seat"><span class="avatar" style="--h:12">A</span><small>Ama</small></div>
-      <div class="seat"><span class="bubble">no way 😂</span><span class="avatar" style="--h:200">J</span><small>Jordan</small></div>
+      <div class="seat"><span class="avatar" style="--h:18">A</span><small>Ama</small></div>
+      <div class="seat"><span class="bubble">wait, rewind that</span><span class="avatar" style="--h:205">J</span><small>Jordan</small></div>
       <div class="seat"><span class="avatar" style="--h:150">M</span><small>Maya</small></div>
-      <div class="seat"><span class="avatar" style="--h:280">Y</span><small>You</small></div>
+      <div class="seat"><span class="avatar" style="--h:40">Y</span><small>You</small></div>
     </div>
   </div>
 </div>
