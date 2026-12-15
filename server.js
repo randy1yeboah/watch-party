@@ -7,7 +7,8 @@ const { Server } = require('socket.io');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server);
+// The Chrome extension connects from streaming sites (tubitv.com etc.), so allow other origins.
+const io = new Server(server, { cors: { origin: '*' } });
 const PUBLIC = path.join(__dirname, 'public');
 
 app.use(express.static(PUBLIC));
@@ -27,10 +28,77 @@ app.get('/config', (req, res) => {
   res.json({ iceServers });
 });
 
+// ---- Free movies: search the Internet Archive's public-domain film collections ----
+const cache = new Map();
+async function cachedJson(url) {
+  const hit = cache.get(url);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.data;
+  const r = await fetch(url, { headers: { 'User-Agent': 'WatchParty/1.0' } });
+  if (!r.ok) throw new Error('archive.org ' + r.status);
+  const data = await r.json();
+  cache.set(url, { at: Date.now(), data });
+  if (cache.size > 300) cache.delete(cache.keys().next().value);
+  return data;
+}
+const CATS = {
+  popular: '',
+  horror: 'subject:(horror)',
+  comedy: 'subject:(comedy)',
+  scifi: 'subject:("science fiction" OR "sci-fi" OR scifi)',
+  western: 'subject:(western OR westerns)',
+  noir: 'subject:("film noir" OR noir)',
+  action: 'subject:(action OR adventure)',
+};
+const first = v => (Array.isArray(v) ? v[0] : v) || '';
+
+app.get('/api/movies', async (req, res) => {
+  try {
+    const cat = String(req.query.cat || 'popular');
+    const text = String(req.query.q || '').replace(/[^\p{L}\p{N} ]/gu, ' ').trim().slice(0, 60);
+    let q = cat === 'cartoons'
+      ? 'mediatype:(movies) AND collection:(classic_cartoons)'
+      : 'mediatype:(movies) AND collection:(feature_films)';
+    if (CATS[cat]) q += ' AND ' + CATS[cat];
+    if (text) q += ` AND (title:(${text}) OR subject:(${text}) OR creator:(${text}))`;
+    const p = new URLSearchParams({ q, rows: '36', page: '1', output: 'json' });
+    ['identifier', 'title', 'year'].forEach(f => p.append('fl[]', f));
+    p.append('sort[]', 'downloads desc');
+    const d = await cachedJson('https://archive.org/advancedsearch.php?' + p);
+    res.json((d.response && d.response.docs || []).map(x => ({
+      id: x.identifier,
+      title: String(first(x.title) || x.identifier.replace(/[_-]+/g, ' ').replace(/\b(ipod|512kb)\b/gi, '').trim()).slice(0, 120), year: String(first(x.year) || '').slice(0, 4),
+    })));
+  } catch (e) {
+    res.status(502).json({ error: "Couldn't reach the free movie library right now." });
+  }
+});
+
+// Turn an archive.org item into a playable .mp4 link.
+app.get('/api/movies/:id', async (req, res) => {
+  try {
+    const id = String(req.params.id).replace(/[^\w.\-]/g, '').slice(0, 120);
+    const d = await cachedJson('https://archive.org/metadata/' + encodeURIComponent(id));
+    const files = (d.files || []).filter(f => /\.(mp4|m4v|webm)$/i.test(f.name));
+    if (!files.length) return res.status(404).json({ error: 'That movie has no playable video file.' });
+    const score = f => (/h\.264/i.test(f.format || '') ? 30 : 0) + (/^MPEG4$/i.test(f.format || '') ? 20 : 0)
+      + (/\.mp4$/i.test(f.name) ? 5 : 0) - (/512kb/i.test(f.name) ? 10 : 0);
+    files.sort((a, b) => score(b) - score(a));
+    const f = files[0];
+    res.json({
+      url: `https://archive.org/download/${encodeURIComponent(id)}/${f.name.split('/').map(encodeURIComponent).join('/')}`,
+      title: String(first(d.metadata && d.metadata.title) || id).slice(0, 200),
+      thumb: `https://archive.org/services/img/${encodeURIComponent(id)}`,
+    });
+  } catch (e) {
+    res.status(502).json({ error: "Couldn't load that movie right now." });
+  }
+});
+
 // rooms: id -> { members: Map(socketId -> name), call: Set(socketId), media }
 // media: { type: 'youtube'|'url'|'file', id, title, playing, time, updatedAt }
 const rooms = new Map();
-const TYPES = new Set(['youtube', 'url', 'file']);
+// site = a page on a streaming service (Tubi, Pluto TV...), synced by the Chrome extension
+const TYPES = new Set(['youtube', 'vimeo', 'url', 'file', 'site']);
 
 const cleanRoom = r => String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 const nowTime = m => (m.playing ? m.time + (Date.now() - m.updatedAt) / 1000 : m.time);
@@ -64,6 +132,7 @@ io.on('connection', socket => {
       type: src.type,
       id: String(src.id || '').slice(0, 2000),
       title: String(src.title || '').slice(0, 200),
+      thumb: /^https:\/\//.test(String(src.thumb || '')) ? String(src.thumb).slice(0, 500) : '',
       playing: false,
       time: 0,
       updatedAt: Date.now(),
