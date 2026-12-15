@@ -208,3 +208,14 @@ button.chip.on { background: var(--raised); color: var(--ink); border-color: var
   .mgrid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
   .modal .card.browse { padding: 16px; }
 }
+
+/* ---------- easter egg: Fifi's reserved seat ---------- */
+.fifi { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(10, 9, 8, .6); cursor: pointer; }
+.fifi-card { width: min(400px, 100%); display: grid; gap: 8px; padding: 24px 28px; background: #efe6d4; color: #2a231b; border-radius: 12px;
+  -webkit-mask: radial-gradient(circle at 0 50%, transparent 10px, #000 10.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 10px, #000 10.5px) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 50%, transparent 10px, #000 10.5px) left / 51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent 10px, #000 10.5px) right / 51% 100% no-repeat;
+  animation: rise 400ms var(--ease); }
+.fifi-card .t-label { color: #b4493d; }
+.fifi-title { font: 400 40px/1.05 var(--serif); }
+.fifi-card p { margin: 0; color: #5e554a; }
+.seat-tag { font-size: 12px; color: var(--ink-3); white-space: nowrap; }

@@ -23,9 +23,26 @@ function toast(msg) {
   t._h = setTimeout(() => t.classList.remove('show'), 2800);
 }
 
+
+// ---------- easter egg: Afia Darko (Fifi) always has a reserved seat ----------
+const isFifi = n => /^\s*(afia(\s+darko)?|fifi)\s*$/i.test(String(n || ''));
+let fifiTimer = null;
+function showFifi(title, text) {
+  $('fifiTitle').textContent = title;
+  $('fifiText').textContent = text;
+  $('fifi').hidden = false;
+  clearTimeout(fifiTimer);
+  fifiTimer = setTimeout(() => { $('fifi').hidden = true; }, 5000);
+}
+$('fifi').addEventListener('click', () => { $('fifi').hidden = true; });
+$('nameInput').addEventListener('input', () => {
+  $('nameForm').querySelector('button').textContent = isFifi($('nameInput').value) ? 'Take your reserved seat' : 'Take a seat';
+});
+
 // ---------- joining ----------
 try { $('nameInput').value = localStorage.getItem('wp-name') || ''; } catch {}
 $('nameModal').hidden = false;
+$('nameInput').dispatchEvent(new Event('input'));
 $('nameInput').focus();
 
 $('nameForm').addEventListener('submit', e => {
@@ -34,6 +51,7 @@ $('nameForm').addEventListener('submit', e => {
   try { localStorage.setItem('wp-name', myName); } catch {}
   $('nameModal').hidden = true;
   socket.connect();
+  if (isFifi(myName)) showFifi("Your seat's ready, Fifi", 'Row A, Seat 1 is always saved for Afia Darko.');
 });
 
 socket.on('connect', () => {
@@ -47,11 +65,19 @@ socket.on('disconnect', () => { toast('Connection lost. Reconnecting…'); if (l
 socket.on('notice', toast);
 socket.on('members', renderMembers);
 
+let seenIds = null;
 function renderMembers(list) {
+  const prev = seenIds;
   members = list || [];
+  seenIds = new Set(members.map(m => m.id));
+  if (prev) {
+    const arrived = members.find(m => !prev.has(m.id) && m.id !== myId && isFifi(m.name));
+    if (arrived) showFifi('Fifi just walked in', 'Afia Darko has taken her seat. Lights down.');
+  }
   $('people').innerHTML = members.map(m =>
     `<li><span class="avatar" style="--h:${hue(m.name)}">${esc((m.name[0] || '?').toUpperCase())}</span>` +
     `<span class="pname">${esc(m.name)}${m.id === myId ? ' <em>(you)</em>' : ''}</span>` +
+    (isFifi(m.name) ? '<span class="seat-tag">Row A, Seat 1</span>' : '') +
     (m.inCall ? '<span class="tag">on call</span>' : '') + '</li>'
   ).join('');
   $('count').textContent = members.length;
