@@ -320,8 +320,16 @@ async function attachSrc(src) {
   } else {
     vid.src = src;
   }
-  vid.addEventListener('loadedmetadata', () => { if (media === m) markReady(); }, { once: true });
+  // If this version hasn't started loading in 15s, move on to the next version (if any).
+  clearTimeout(stallTimer);
+  if (media && (media.alts || []).length > altIdx) {
+    stallTimer = setTimeout(() => {
+      if (media === m && vid.getAttribute('src') === src && vid.readyState === 0) vid.dispatchEvent(new Event('error'));
+    }, 15000);
+  }
+  vid.addEventListener('loadedmetadata', () => { clearTimeout(stallTimer); if (media === m) markReady(); }, { once: true });
 }
+let stallTimer = null;
 
 // If a version won't play, quietly try the next one (archive.org movies come in several).
 let altIdx = 0;
