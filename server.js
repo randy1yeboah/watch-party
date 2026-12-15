@@ -60,14 +60,23 @@ app.get('/api/movies', async (req, res) => {
       : 'mediatype:(movies) AND collection:(feature_films)';
     if (CATS[cat]) q += ' AND ' + CATS[cat];
     if (text) q += ` AND (title:(${text}) OR subject:(${text}) OR creator:(${text}))`;
-    const p = new URLSearchParams({ q, rows: '36', page: '1', output: 'json' });
+    // Only movies that have a browser-playable .mp4, and no adult titles.
+    q += ' AND format:(MPEG4 OR "h.264" OR "h.264 IA" OR "512Kb MPEG4")';
+    q += ' AND NOT subject:(erotic OR sexploitation OR adult OR xxx OR nudity)';
+    const p = new URLSearchParams({ q, rows: '60', page: '1', output: 'json' });
     ['identifier', 'title', 'year'].forEach(f => p.append('fl[]', f));
     p.append('sort[]', 'downloads desc');
     const d = await cachedJson('https://archive.org/advancedsearch.php?' + p);
-    res.json((d.response && d.response.docs || []).map(x => ({
-      id: x.identifier,
-      title: String(first(x.title) || x.identifier.replace(/[_-]+/g, ' ').replace(/\b(ipod|512kb)\b/gi, '').trim()).slice(0, 120), year: String(first(x.year) || '').slice(0, 4),
-    })));
+    const RIP = /rarbg|y-?2-?mate|\byts\b|blu-?ray|bdrip|brrip|webrip|web-dl|dvdrip|x26[45]|h-?26[45]|1080p|720p|2160p/i;
+    const ADULT = /\bsex|erotic|nude|naked|xxx|porn|strip/i;
+    res.json((d.response && d.response.docs || [])
+      .map(x => ({
+        id: x.identifier,
+        title: String(first(x.title) || x.identifier.replace(/[_-]+/g, ' ').replace(/\b(ipod|512kb)\b/gi, '').trim()).slice(0, 120),
+        year: String(first(x.year) || '').slice(0, 4),
+      }))
+      .filter(x => !RIP.test(x.id) && !RIP.test(x.title) && !ADULT.test(x.title))
+      .slice(0, 36));
   } catch (e) {
     res.status(502).json({ error: "Couldn't reach the free movie library right now." });
   }
@@ -80,12 +89,20 @@ app.get('/api/movies/:id', async (req, res) => {
     const d = await cachedJson('https://archive.org/metadata/' + encodeURIComponent(id));
     const files = (d.files || []).filter(f => /\.(mp4|m4v|webm)$/i.test(f.name));
     if (!files.length) return res.status(404).json({ error: 'That movie has no playable video file.' });
-    const score = f => (/h\.264/i.test(f.format || '') ? 30 : 0) + (/^MPEG4$/i.test(f.format || '') ? 20 : 0)
-      + (/\.mp4$/i.test(f.name) ? 5 : 0) - (/512kb/i.test(f.name) ? 10 : 0);
-    files.sort((a, b) => score(b) - score(a));
-    const f = files[0];
+    // Best Chrome-friendly version first, then fallbacks the page tries if one won't play.
+    const rank = f => {
+      const fmt = f.format || '';
+      if (/h\.264/i.test(fmt)) return 0;          // modern H.264 copy made by archive.org
+      if (/512kb/i.test(fmt + f.name)) return 2;   // smaller H.264 copy, plays almost anywhere
+      if (/^MPEG4$/i.test(fmt)) return 1;          // the uploader's original, codec varies
+      return 3;
+    };
+    files.sort((a, b) => rank(a) - rank(b));
+    const link = f => `https://archive.org/download/${encodeURIComponent(id)}/${f.name.split('/').map(encodeURIComponent).join('/')}`;
+    const urls = [...new Set(files.map(link))].slice(0, 4);
     res.json({
-      url: `https://archive.org/download/${encodeURIComponent(id)}/${f.name.split('/').map(encodeURIComponent).join('/')}`,
+      url: urls[0],
+      alts: urls.slice(1),
       title: String(first(d.metadata && d.metadata.title) || id).slice(0, 200),
       thumb: `https://archive.org/services/img/${encodeURIComponent(id)}`,
     });
@@ -133,6 +150,7 @@ io.on('connection', socket => {
       id: String(src.id || '').slice(0, 2000),
       title: String(src.title || '').slice(0, 200),
       thumb: /^https:\/\//.test(String(src.thumb || '')) ? String(src.thumb).slice(0, 500) : '',
+      alts: Array.isArray(src.alts) ? src.alts.filter(u => /^https:\/\//.test(String(u))).map(u => String(u).slice(0, 2000)).slice(0, 4) : [],
       playing: false,
       time: 0,
       updatedAt: Date.now(),
