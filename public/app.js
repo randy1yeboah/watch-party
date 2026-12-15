@@ -6,6 +6,7 @@ const fmt = t => { t = Math.max(0, Math.floor(t)); const h = Math.floor(t / 3600
 const roomId = (location.pathname.split('/').filter(Boolean).pop() || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
 if (!roomId) location.href = '/';
 $('roomCode').innerHTML = [...roomId].map(c => `<span>${esc(c)}</span>`).join('');
+for (const el of document.querySelectorAll('.rc')) el.textContent = roomId;
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 
 const socket = io({ autoConnect: false });
@@ -66,26 +67,56 @@ $('copyBtn').addEventListener('click', () => {
 });
 
 // ---------- choosing what to watch ----------
-function parseSource(text) {
+const STREAM_SITES = /(tubitv\.com|pluto\.tv|plex\.tv|therokuchannel\.roku\.com)/i;
+const PAID_SITES = /(netflix|hulu|disneyplus|max\.com|hbomax|primevideo|amazon\.|peacocktv|paramountplus|apple\.com\/tv)/i;
+
+function titleFromUrl(u, fallback) {
+  try { return decodeURIComponent(new URL(u).pathname.split('/').filter(Boolean).pop() || '') || fallback; }
+  catch { return fallback; }
+}
+
+async function archiveSource(id, title) {
+  const r = await fetch('/api/movies/' + encodeURIComponent(id));
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || "Couldn't load that movie.");
+  return { type: 'url', id: d.url, title: title || d.title, thumb: d.thumb };
+}
+
+async function parseSource(text) {
   text = text.trim();
   if (!text) return null;
-  const m = text.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/);
-  if (m) return { type: 'youtube', id: m[1], title: 'YouTube video' };
+  let m;
+  if ((m = text.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/))) return { type: 'youtube', id: m[1], title: 'YouTube video' };
   if (/^[\w-]{11}$/.test(text)) return { type: 'youtube', id: text, title: 'YouTube video' };
+  if ((m = text.match(/vimeo\.com\/(?:video\/|channels\/[\w-]+\/|groups\/[\w-]+\/videos\/)?(\d+)(?:\/([0-9a-f]{6,}))?/i))) {
+    return { type: 'vimeo', id: m[1] + (m[2] ? '/' + m[2] : ''), title: 'Vimeo video' };
+  }
+  if ((m = text.match(/archive\.org\/(?:details|embed|download)\/([^/?#]+)/i))) return archiveSource(m[1]);
+  if (STREAM_SITES.test(text)) {
+    let site = 'that site';
+    try { site = new URL(text).hostname.replace(/^www\./, ''); } catch {}
+    return { type: 'site', id: text, title: 'Movie on ' + site };
+  }
+  if (PAID_SITES.test(text)) throw new Error("Netflix and other paid services aren't supported yet. Tubi, Pluto TV, Plex and The Roku Channel work with the extension.");
+  if (/drive\.google\.com/i.test(text)) throw new Error("Google Drive blocks playback in other sites. Try a Dropbox link instead.");
   if (/^https?:\/\//i.test(text)) {
-    let title = 'Video link';
-    try { title = decodeURIComponent(new URL(text).pathname.split('/').pop()) || title; } catch {}
-    return { type: 'url', id: text, title };
+    let u = text;
+    if (/dropbox\.com/i.test(u)) { try { const x = new URL(u); x.searchParams.delete('dl'); x.searchParams.set('raw', '1'); u = x.toString(); } catch {} }
+    return { type: 'url', id: u, title: titleFromUrl(u, 'Video link') };
   }
   return null;
 }
 
-$('srcForm').addEventListener('submit', e => {
+$('srcForm').addEventListener('submit', async e => {
   e.preventDefault();
-  const src = parseSource($('srcInput').value);
-  if (!src) return toast("That doesn't look like a YouTube link or a video URL");
-  socket.emit('load', src);
-  $('srcInput').value = '';
+  const text = $('srcInput').value;
+  try {
+    if (/archive\.org/i.test(text)) toast('Finding the movie…');
+    const src = await parseSource(text);
+    if (!src) return toast("That doesn't look like a video link");
+    socket.emit('load', src);
+    $('srcInput').value = '';
+  } catch (err) { toast(err.message); }
 });
 
 $('fileInput').addEventListener('change', e => {
@@ -117,7 +148,63 @@ socket.on('load', m => {
   setMedia(m);
 });
 
-// ---------- the player (YouTube or <video>) ----------
+// ---------- free movies browser ----------
+const browse = $('browse'), grid = $('browseGrid');
+let browseCat = 'popular', browseDocs = [];
+function openBrowse() { browse.hidden = false; if (!grid.children.length) runBrowse(); $('browseQ').focus(); }
+$('browseBtn').addEventListener('click', openBrowse);
+$('emptyBrowse').addEventListener('click', openBrowse);
+$('browseClose').addEventListener('click', () => { browse.hidden = true; });
+browse.addEventListener('click', e => { if (e.target === browse) browse.hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') browse.hidden = true; });
+$('browseChips').addEventListener('click', e => {
+  const b = e.target.closest('button[data-cat]');
+  if (!b) return;
+  browseCat = b.dataset.cat;
+  for (const c of $('browseChips').children) c.classList.toggle('on', c === b);
+  runBrowse();
+});
+$('browseForm').addEventListener('submit', e => { e.preventDefault(); runBrowse(); });
+
+async function runBrowse() {
+  grid.innerHTML = Array.from({ length: 12 }, () => '<div class="mcard skel"></div>').join('');
+  try {
+    const p = new URLSearchParams({ cat: browseCat, q: $('browseQ').value });
+    const r = await fetch('/api/movies?' + p);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    browseDocs = d;
+    grid.innerHTML = d.length ? d.map((x, i) =>
+      `<button class="mcard" data-i="${i}"><img loading="lazy" alt="" onerror="this.style.opacity=0" src="https://archive.org/services/img/${encodeURIComponent(x.id)}">` +
+      `<span class="mt">${esc(x.title)}</span><span class="my">${esc(x.year)}</span></button>`).join('')
+      : '<p class="hint">No movies found. Try another word.</p>';
+  } catch (err) {
+    grid.innerHTML = `<p class="hint">${esc(err.message || "Couldn't load movies.")}</p>`;
+  }
+}
+grid.addEventListener('click', async e => {
+  const b = e.target.closest('.mcard[data-i]');
+  if (!b) return;
+  const x = browseDocs[+b.dataset.i];
+  b.classList.add('busy');
+  try {
+    const src = await archiveSource(x.id, x.title);
+    socket.emit('load', src);
+    browse.hidden = true;
+  } catch (err) { toast(err.message); }
+  b.classList.remove('busy');
+});
+
+// ---------- the players ----------
+const scripts = {};
+function loadScript(src) {
+  return scripts[src] || (scripts[src] = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = res;
+    s.onerror = () => { delete scripts[src]; rej(new Error('Could not load ' + src)); };
+    document.head.appendChild(s);
+  }));
+}
 function loadYT() {
   if (ytApi) return ytApi;
   ytApi = new Promise(res => {
@@ -128,6 +215,12 @@ function loadYT() {
   });
   return ytApi;
 }
+
+let vm = null, vmT = 0, vmP = false, hls = null;
+const kindOf = m => !m ? null : m.type === 'youtube' ? 'yt' : m.type === 'vimeo' ? 'vm' : m.type === 'site' ? 'site' : 'video';
+const K = () => kindOf(media);
+const isYT = () => K() === 'yt';
+const isLive = () => K() === 'video' && vid.duration === Infinity;
 
 async function showYouTube(id) {
   await loadYT();
@@ -144,98 +237,188 @@ async function showYouTube(id) {
   }
 }
 
+async function showVimeo(id) {
+  await loadScript('https://player.vimeo.com/api/player.js');
+  const el = document.createElement('div');
+  el.className = 'fill';
+  $('vmWrap').appendChild(el);
+  vmT = 0; vmP = false;
+  vm = new Vimeo.Player(el, { url: 'https://vimeo.com/' + id, playsinline: true });
+  const me = vm;
+  vm.on('timeupdate', d => { if (vm === me) vmT = d.seconds; });
+  vm.on('play', d => { if (vm !== me) return; vmP = true; vmT = d.seconds; emitSync(); });
+  vm.on('pause', d => { if (vm !== me) return; vmP = false; vmT = d.seconds; emitSync(); });
+  vm.on('seeked', d => { if (vm !== me) return; vmT = d.seconds; emitSync(); });
+  vm.on('ended', () => { if (vm !== me) return; vmP = false; emitSync(); });
+  await vm.ready();
+  vm.getVideoTitle().then(t => { if (vm === me && media && t) { media.title = t; $('nowTitle').textContent = t; } }).catch(() => {});
+}
+
+function teardown() {
+  if (yt && yt.pauseVideo) { try { yt.pauseVideo(); } catch {} }
+  if (vm) { vm.destroy().catch(() => {}); vm = null; }
+  $('vmWrap').innerHTML = '';
+  if (hls) { hls.destroy(); hls = null; }
+  vid.pause();
+  vid.removeAttribute('src');
+  vid.load();
+}
+
 async function setMedia(m) {
   media = m;
   ready = false;
   ytLastStable = null;
-  $('empty').hidden = true;
-  $('pickFile').hidden = true;
-  $('tapPlay').hidden = true;
+  $('empty').hidden = $('pickFile').hidden = $('tapPlay').hidden = $('siteCard').hidden = true;
   $('nowTitle').textContent = m.title || m.id;
+  teardown();
+  const k = kindOf(m);
+  $('ytWrap').hidden = k !== 'yt';
+  $('vmWrap').hidden = k !== 'vm';
+  vid.hidden = k !== 'video';
   setLook(m);
-
-  if (m.type === 'youtube') {
-    vid.pause();
-    vid.removeAttribute('src');
-    vid.load();
-    vid.hidden = true;
-    $('ytWrap').hidden = false;
-    await showYouTube(m.id);
+  try {
+    if (k === 'yt') await showYouTube(m.id);
+    else if (k === 'vm') await showVimeo(m.id);
+    else if (k === 'site') return showSiteCard(m);
+    else {
+      if (m.type === 'url') attachSrc(m.id);
+      else if (localFile && localFile.name === m.id) attachSrc(fileUrl(localFile));
+      else {
+        $('pickName').textContent = m.title || m.id;
+        $('pickFile').hidden = false;
+      }
+      return;
+    }
     if (media === m) markReady();
-    return;
-  }
-
-  if (yt && yt.pauseVideo) yt.pauseVideo();
-  $('ytWrap').hidden = true;
-  vid.hidden = false;
-  if (m.type === 'url') attachSrc(m.id);
-  else if (localFile && localFile.name === m.id) attachSrc(fileUrl(localFile));
-  else {
-    vid.removeAttribute('src');
-    vid.load();
-    $('pickName').textContent = m.title || m.id;
-    $('pickFile').hidden = false;
+  } catch (err) {
+    console.warn(err);
+    if (media === m) toast("Couldn't load that player. Check the link and try again.");
   }
 }
 
-// ---------- looks: thumbnail, ambient glow, live status ----------
-const amb = $('ambient'), ambCtx = $('ambCanvas').getContext('2d');
-function setLook(m) {
-  const thumb = $('thumb');
-  if (m.type === 'youtube') {
-    const url = `https://i.ytimg.com/vi/${encodeURIComponent(m.id)}/hqdefault.jpg`;
-    amb.style.backgroundImage = thumb.style.backgroundImage = `url("${url}")`;
-    $('ambCanvas').hidden = true;
-    thumb.classList.add('has-img');
-  } else {
-    amb.style.backgroundImage = thumb.style.backgroundImage = '';
-    $('ambCanvas').hidden = false;
-  }
-  thumb.querySelector('svg').style.display = m.type === 'youtube' ? 'none' : '';
+// Streaming sites play in their own tab; the extension keeps them in sync.
+function showSiteCard(m) {
+  let host = 'the site';
+  try { host = new URL(m.id).hostname.replace(/^www\./, ''); } catch {}
+  $('siteHost').textContent = host;
+  const a = $('siteLink');
+  a.href = /^https:\/\//.test(m.id) ? m.id : '#';
+  $('siteCard').hidden = false;
 }
-// Paint a tiny copy of the current frame; CSS blurs it into a glow.
-setInterval(() => {
-  if (!media || isYT() || vid.readyState < 2) return;
-  try { ambCtx.drawImage(vid, 0, 0, 32, 18); } catch {}
-}, 400);
-setInterval(() => {
-  const el = $('status');
-  if (!media) return;
-  const live = ready && pPlaying();
-  el.classList.toggle('live', live);
-  $('statusText').textContent = !ready ? 'Loading…' : live ? `Playing in sync · ${fmt(pTime())}` : `Paused · ${fmt(pTime())}`;
-}, 500);
 
-function attachSrc(src) {
+async function attachSrc(src) {
   const m = media;
-  vid.src = src;
+  if (/\.m3u8(\?|$)/i.test(src) && !vid.canPlayType('application/vnd.apple.mpegurl')) {
+    try {
+      await loadScript('https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js');
+      if (media !== m) return;
+      hls = new Hls();
+      hls.loadSource(src);
+      hls.attachMedia(vid);
+    } catch { return toast("Couldn't load the live stream player."); }
+  } else {
+    vid.src = src;
+  }
   vid.addEventListener('loadedmetadata', () => { if (media === m) markReady(); }, { once: true });
 }
 
 vid.addEventListener('error', () => {
-  if (media && vid.getAttribute('src')) toast("This video can't play in your browser. Try an .mp4 link or file.");
+  if (media && K() === 'video' && vid.getAttribute('src')) toast("This video can't play in your browser. Try an .mp4 link or file.");
 });
+
+// ---------- looks: thumbnail, ambient glow, live status ----------
+const amb = $('ambient'), ambCtx = $('ambCanvas').getContext('2d');
+function paintLook(img) {
+  const css = img ? `url("${String(img).replace(/["\\\n]/g, '')}")` : '';
+  const thumb = $('thumb');
+  thumb.style.backgroundImage = css;
+  thumb.querySelector('svg').style.display = img ? 'none' : '';
+  const useCanvas = K() === 'video';
+  amb.style.backgroundImage = useCanvas ? '' : css;
+  $('ambCanvas').hidden = !useCanvas;
+}
+function setLook(m) {
+  let img = m.thumb || '';
+  if (m.type === 'youtube') img = `https://i.ytimg.com/vi/${encodeURIComponent(m.id)}/hqdefault.jpg`;
+  paintLook(img);
+  if (m.type === 'vimeo') {
+    fetch('https://vimeo.com/api/oembed.json?url=' + encodeURIComponent('https://vimeo.com/' + m.id))
+      .then(r => r.json())
+      .then(d => {
+        if (media !== m) return;
+        if (d.thumbnail_url) paintLook(d.thumbnail_url);
+        if (d.title) { m.title = d.title; $('nowTitle').textContent = d.title; }
+      }).catch(() => {});
+  }
+}
+// Paint a tiny copy of the current frame; CSS blurs it into a glow.
+setInterval(() => {
+  if (K() !== 'video' || vid.readyState < 2) return;
+  try { ambCtx.drawImage(vid, 0, 0, 32, 18); } catch {}
+}, 400);
+setInterval(() => {
+  if (!media) return;
+  const el = $('status');
+  if (K() === 'site') {
+    el.classList.toggle('live', !!media.playing);
+    $('statusText').textContent = 'Synced through the extension';
+    return;
+  }
+  const live = ready && pPlaying();
+  el.classList.toggle('live', live);
+  $('statusText').textContent = !ready ? 'Loading…'
+    : isLive() ? (live ? 'Live · playing in sync' : 'Live · paused')
+    : live ? `Playing in sync · ${fmt(pTime())}` : `Paused · ${fmt(pTime())}`;
+}, 500);
 
 function markReady() { ready = true; requestState(); }
 function requestState() { socket.emit('state', s => { if (s) applyState(s); }); }
 
-const isYT = () => media && media.type === 'youtube';
-function pTime() { return isYT() ? (yt && yt.getCurrentTime ? yt.getCurrentTime() || 0 : 0) : vid.currentTime || 0; }
+function pTime() {
+  switch (K()) {
+    case 'yt': return yt && yt.getCurrentTime ? yt.getCurrentTime() || 0 : 0;
+    case 'vm': return vmT;
+    case 'video': return vid.currentTime || 0;
+    default: return 0;
+  }
+}
 function pPlaying() {
-  if (isYT()) { const s = yt && yt.getPlayerState ? yt.getPlayerState() : -1; return s === 1 || s === 3; }
-  return !vid.paused && !vid.ended;
+  switch (K()) {
+    case 'yt': { const s = yt && yt.getPlayerState ? yt.getPlayerState() : -1; return s === 1 || s === 3; }
+    case 'vm': return vmP;
+    case 'video': return !vid.paused && !vid.ended;
+    default: return false;
+  }
 }
-function pSeek(t) { isYT() ? yt.seekTo(t, true) : (vid.currentTime = t); }
+function pSeek(t) {
+  if (isLive()) return;
+  switch (K()) {
+    case 'yt': yt.seekTo(t, true); break;
+    case 'vm': vmT = t; vm.setCurrentTime(t).catch(() => {}); break;
+    case 'video': vid.currentTime = t; break;
+  }
+}
 function pPlay() {
-  if (isYT()) return yt.playVideo();
-  const p = vid.play();
-  if (p) p.catch(() => { $('tapPlay').hidden = false; });
+  const blocked = () => { $('tapPlay').hidden = false; };
+  switch (K()) {
+    case 'yt': yt.playVideo(); break;
+    case 'vm': vm.play().catch(blocked); break;
+    case 'video': { const p = vid.play(); if (p) p.catch(blocked); break; }
+  }
 }
-function pPause() { isYT() ? yt.pauseVideo() : vid.pause(); }
+function pPause() {
+  switch (K()) {
+    case 'yt': yt.pauseVideo(); break;
+    case 'vm': vm.pause().catch(() => {}); break;
+    case 'video': vid.pause(); break;
+  }
+}
 
 // Apply the room's state without echoing it back to everyone.
 function applyState(s) {
-  if (!ready || !media) return;
+  if (!media) return;
+  if (K() === 'site') { media.playing = s.playing; return; }
+  if (!ready) return;
   applying = true;
   clearTimeout(applyTimer);
   if (Math.abs(pTime() - s.time) > 1) pSeek(s.time);
@@ -248,7 +431,7 @@ function applyState(s) {
 }
 
 function emitSync() {
-  if (applying || !ready || !media) return;
+  if (applying || !ready || !media || K() === 'site') return;
   lastLocal = Date.now();
   socket.emit('sync', { playing: pPlaying(), time: pTime() });
 }
@@ -286,10 +469,11 @@ setInterval(() => {
 
 // Every few seconds, quietly pull anyone who drifted back in line.
 setInterval(() => {
-  if (!ready || !media || applying || document.hidden) return;
+  if (!ready || !media || applying || document.hidden || K() === 'site') return;
   socket.emit('state', s => {
     if (!s || applying || Date.now() - lastLocal < 3000) return;
-    if (Math.abs(pTime() - s.time) > 2 || s.playing !== pPlaying()) applyState(s);
+    const off = isLive() ? false : Math.abs(pTime() - s.time) > 2;
+    if (off || s.playing !== pPlaying()) applyState(s);
   });
 }, 6000);
 

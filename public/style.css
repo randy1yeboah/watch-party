@@ -224,3 +224,29 @@ video.fill { object-fit: contain; background: #000; }
   .screen { border-radius: 14px; }
   .ambient { opacity: .4; }
 }
+
+/* ---------- free movies browser ---------- */
+.chips.left { justify-content: flex-start; }
+button.chip { font: 600 13px Manrope, sans-serif; cursor: pointer; min-height: 34px; transition: background .15s, color .15s, border-color .15s; }
+button.chip:hover { color: var(--ink); border-color: var(--edge-hi); }
+button.chip.on { background: var(--ink); color: var(--night); border-color: var(--ink); }
+.modal .card.browse { width: min(1040px, 100%); max-height: calc(100vh - 36px); display: flex; flex-direction: column; gap: 14px; padding: 22px; }
+.browse-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.browse-head p { margin: 4px 0 0; color: var(--muted); font-size: 15px; }
+#browseForm { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.mgrid { overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; padding: 2px 2px 6px; min-height: 240px; }
+.mcard { all: unset; cursor: pointer; display: grid; gap: 6px; align-content: start; border-radius: 12px; padding: 6px; transition: background .15s, transform .15s; }
+.mcard:hover { background: var(--glass-2); transform: translateY(-2px); }
+.mcard:focus-visible { outline: 2px solid var(--pop); }
+.mcard img { width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 9px; background: linear-gradient(135deg, #2c2357, #15112c); box-shadow: 0 10px 24px -12px #000; }
+.mcard .mt { font-weight: 700; font-size: 14px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mcard .my { font-size: 12px; color: var(--muted); }
+.mcard.busy { opacity: .5; pointer-events: none; }
+.mcard.skel { aspect-ratio: 2 / 3.6; border-radius: 12px; background: linear-gradient(100deg, rgba(255,255,255,.04) 30%, rgba(255,255,255,.09) 50%, rgba(255,255,255,.04) 70%) 0 0 / 300% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { background-position: -150% 0; } }
+.rc { font-family: var(--display); letter-spacing: .06em; color: var(--pop); }
+@media (max-width: 600px) {
+  .mgrid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+  .modal .card.browse { padding: 16px; }
+}
+a.btn { text-decoration: none; }

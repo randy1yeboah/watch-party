@@ -16,9 +16,13 @@
   <form id="srcForm" class="src">
     <div class="field">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
-      <input id="srcInput" placeholder="Paste a YouTube link or .mp4 URL" aria-label="Video link">
+      <input id="srcInput" placeholder="Paste a link: YouTube, Vimeo, Tubi, .mp4…" aria-label="Video link">
     </div>
     <button class="btn primary">Play for everyone</button>
+    <button type="button" id="browseBtn" class="btn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16l-1.5 11h-13z"/><path d="M7 9 6 4M12 9V3M17 9l1-5"/></svg>
+      Free movies
+    </button>
     <label class="btn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>
       Movie file<input type="file" id="fileInput" accept="video/*" hidden>
@@ -31,6 +35,7 @@
     <div id="ambient" class="ambient"><canvas id="ambCanvas" width="32" height="18"></canvas></div>
     <div class="screen">
       <div id="ytWrap" class="fill" hidden><div id="yt"></div></div>
+      <div id="vmWrap" class="fill" hidden></div>
       <video id="vid" class="fill" controls playsinline hidden></video>
       <div id="empty" class="overlay">
         <svg class="art" viewBox="0 0 200 140" fill="none">
@@ -41,8 +46,16 @@
           <circle cx="44" cy="124" r="9" fill="#ff8f6b"/><circle cx="100" cy="126" r="9" fill="#ffc85c"/><circle cx="156" cy="124" r="9" fill="#8f7bff"/>
         </svg>
         <h2>The screen's all yours</h2>
-        <p>Paste a link up top or pick a movie file. Whatever you load plays for everyone in the room.</p>
-        <div class="chips"><span class="chip">YouTube</span><span class="chip">.mp4 links</span><span class="chip">Your own files</span></div>
+        <p>Paste a link up top, pick a movie file, or browse free movies. Whatever you load plays for everyone in the room.</p>
+        <div class="chips">
+          <button type="button" id="emptyBrowse" class="btn primary small">Browse free movies</button>
+          <span class="chip">YouTube</span><span class="chip">Vimeo</span><span class="chip">Tubi · Pluto · Plex</span><span class="chip">Your own files</span>
+        </div>
+      </div>
+      <div id="siteCard" class="overlay" hidden>
+        <h2>Watching on <span id="siteHost">Tubi</span></h2>
+        <p>This movie plays on the streaming site itself. Open it in Chrome with the Watch Party extension, join room <b class="rc"></b>, and play, pause and skip stay in sync for everyone.</p>
+        <a id="siteLink" class="btn primary" target="_blank" rel="noopener">Open the movie</a>
       </div>
       <div id="pickFile" class="overlay" hidden>
         <h2>Grab your copy</h2>
@@ -103,6 +116,33 @@
     <input id="nameInput" maxlength="30" required placeholder="Your name" autocomplete="nickname">
     <button class="btn primary big">Take a seat</button>
   </form>
+</div>
+
+<div id="browse" class="modal" hidden>
+  <div class="card glass browse" role="dialog" aria-label="Free movies">
+    <div class="browse-head">
+      <div>
+        <h2>Free movies</h2>
+        <p>Full-length classics from the Internet Archive, free and legal. Pick one and it plays for everyone.</p>
+      </div>
+      <button type="button" id="browseClose" class="btn small">Close</button>
+    </div>
+    <form id="browseForm" class="row">
+      <input id="browseQ" placeholder="Search a title, actor or genre" aria-label="Search free movies">
+      <button class="btn primary">Search</button>
+    </form>
+    <div id="browseChips" class="chips left">
+      <button type="button" class="chip on" data-cat="popular">Most watched</button>
+      <button type="button" class="chip" data-cat="horror">Horror</button>
+      <button type="button" class="chip" data-cat="comedy">Comedy</button>
+      <button type="button" class="chip" data-cat="action">Action</button>
+      <button type="button" class="chip" data-cat="scifi">Sci-fi</button>
+      <button type="button" class="chip" data-cat="western">Westerns</button>
+      <button type="button" class="chip" data-cat="noir">Film noir</button>
+      <button type="button" class="chip" data-cat="cartoons">Cartoons</button>
+    </div>
+    <div id="browseGrid" class="mgrid"></div>
+  </div>
 </div>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
