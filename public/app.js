@@ -79,7 +79,7 @@ async function archiveSource(id, title) {
   const r = await fetch('/api/movies/' + encodeURIComponent(id));
   const d = await r.json();
   if (!r.ok) throw new Error(d.error || "Couldn't load that movie.");
-  return { type: 'url', id: d.url, title: title || d.title, thumb: d.thumb };
+  return { type: 'url', id: d.url, alts: d.alts || [], title: title || d.title, thumb: d.thumb };
 }
 
 async function parseSource(text) {
@@ -268,6 +268,7 @@ async function setMedia(m) {
   media = m;
   ready = false;
   ytLastStable = null;
+  altIdx = 0;
   $('empty').hidden = $('pickFile').hidden = $('tapPlay').hidden = $('siteCard').hidden = true;
   $('nowTitle').textContent = m.title || m.id;
   teardown();
@@ -322,8 +323,18 @@ async function attachSrc(src) {
   vid.addEventListener('loadedmetadata', () => { if (media === m) markReady(); }, { once: true });
 }
 
+// If a version won't play, quietly try the next one (archive.org movies come in several).
+let altIdx = 0;
 vid.addEventListener('error', () => {
-  if (media && K() === 'video' && vid.getAttribute('src')) toast("This video can't play in your browser. Try an .mp4 link or file.");
+  if (!media || K() !== 'video' || !vid.getAttribute('src')) return;
+  const alts = media.alts || [];
+  if (altIdx < alts.length) {
+    const next = alts[altIdx++];
+    toast('Trying another version of this movie…');
+    attachSrc(next);
+    return;
+  }
+  toast("This video can't play in your browser. Try another movie, an .mp4 link or a file.");
 });
 
 // ---------- looks: thumbnail, ambient glow, live status ----------
