@@ -26,6 +26,8 @@ function toast(msg) {
 
 // ---------- easter egg: Afia Darko (Fifi) always has a reserved seat ----------
 const isFifi = n => /^\s*(afia(\s+darko)?|fifi)\s*$/i.test(String(n || ''));
+const isRandy = n => /^\s*randy(\s+yeboah)?\s*$/i.test(String(n || ''));
+const HEART = '<svg class="heart" viewBox="0 0 24 24" aria-label="and"><path d="M12 20.5s-7.5-4.6-7.5-10.1A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.8c0 5.5-7.5 10.1-7.5 10.1z"/></svg>';
 let fifiTimer = null;
 function showFifi(title, text) {
   $('fifiTitle').textContent = title;
@@ -39,6 +41,12 @@ $('nameInput').addEventListener('input', () => {
   $('nameForm').querySelector('button').textContent = isFifi($('nameInput').value) ? 'Take your reserved seat' : 'Take a seat';
 });
 
+function updateEmpty() {
+  const date = members.length === 2 && members.some(m => isRandy(m.name)) && members.some(m => isFifi(m.name));
+  $('emptyTitle').textContent = date ? 'Date night' : 'Nothing on screen yet';
+  $('emptyText').textContent = date ? 'Now showing: whatever Fifi picks.' : 'Paste a link up top, pick a movie file, or browse free movies. Whatever you load plays for everyone in the room.';
+}
+
 // ---------- joining ----------
 try { $('nameInput').value = localStorage.getItem('wp-name') || ''; } catch {}
 $('nameModal').hidden = false;
@@ -51,7 +59,7 @@ $('nameForm').addEventListener('submit', e => {
   try { localStorage.setItem('wp-name', myName); } catch {}
   $('nameModal').hidden = true;
   socket.connect();
-  if (isFifi(myName)) showFifi("Your seat's ready, Fifi", 'Row A, Seat 1 is always saved for Afia Darko.');
+  if (isFifi(myName)) showFifi("Your seat's ready, Fifi", 'Randy saved the seat next to him.');
 });
 
 socket.on('connect', () => {
@@ -72,14 +80,25 @@ function renderMembers(list) {
   seenIds = new Set(members.map(m => m.id));
   if (prev) {
     const arrived = members.find(m => !prev.has(m.id) && m.id !== myId && isFifi(m.name));
-    if (arrived) showFifi('Fifi just walked in', 'Afia Darko has taken her seat. Lights down.');
+    if (arrived) showFifi('Fifi just walked in', isRandy(myName) ? 'Her seat is right next to yours. Lights down.' : 'Afia Darko has taken her seat. Lights down.');
   }
-  $('people').innerHTML = members.map(m =>
+  const row = m =>
     `<li><span class="avatar" style="--h:${hue(m.name)}">${esc((m.name[0] || '?').toUpperCase())}</span>` +
     `<span class="pname">${esc(m.name)}${m.id === myId ? ' <em>(you)</em>' : ''}</span>` +
     (isFifi(m.name) ? '<span class="seat-tag">Row A, Seat 1</span>' : '') +
-    (m.inCall ? '<span class="tag">on call</span>' : '') + '</li>'
-  ).join('');
+    (m.inCall ? '<span class="tag">on call</span>' : '') + '</li>';
+  // Randy and Fifi sit together: one row, side by side
+  const r = members.find(m => isRandy(m.name)), f = members.find(m => isFifi(m.name));
+  let html;
+  if (r && f) {
+    html = `<li class="pair"><span class="avatars"><span class="avatar" style="--h:${hue(r.name)}">R</span><span class="avatar" style="--h:${hue(f.name)}">F</span></span>` +
+      `<span class="pname">${esc(r.name)} ${HEART} ${esc(f.name)}</span>` +
+      `<span class="seat-tag">Seats 1 &amp; 2</span>` +
+      (r.inCall && f.inCall ? '<span class="tag">on call</span>' : '') + '</li>' +
+      members.filter(m => m !== r && m !== f).map(row).join('');
+  } else html = members.map(row).join('');
+  $('people').innerHTML = html;
+  updateEmpty();
   $('count').textContent = members.length;
   for (const f of document.querySelectorAll('#tiles figure[data-peer]')) {
     if (f.dataset.peer !== 'me') f.querySelector('figcaption').textContent = nameOf(f.dataset.peer);

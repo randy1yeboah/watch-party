@@ -219,3 +219,7 @@ button.chip.on { background: var(--raised); color: var(--ink); border-color: var
 .fifi-title { font: 400 40px/1.05 var(--serif); }
 .fifi-card p { margin: 0; color: #5e554a; }
 .seat-tag { font-size: 12px; color: var(--ink-3); white-space: nowrap; }
+.people li.pair { height: 48px; }
+.pair .avatars { display: flex; flex: none; }
+.pair .avatars .avatar + .avatar { margin-left: -8px; box-shadow: 0 0 0 2px var(--card); }
+.heart { width: 12px; height: 12px; fill: var(--accent); vertical-align: -1px; margin: 0 2px; }
